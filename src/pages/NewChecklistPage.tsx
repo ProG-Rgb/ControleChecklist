@@ -166,17 +166,42 @@ const NewChecklistPage = ({
   return (
     <Box>
       <Typography variant="h4" gutterBottom>Novo Checklist</Typography>
-      <Card sx={{ mb: 3 }}>
+      <Card sx={{ mb: 3, bgcolor: '#f5f7fb', border: '2px solid #1976d2' }}>
         <CardContent>
+          <Typography variant="h6" sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+            📝 Dados do Checklist
+          </Typography>
           <Grid container spacing={2}>
             <Grid item xs={12} md={3}>
-              <TextField label="Data" type="date" value={date} onChange={(e) => setDate(e.target.value)} fullWidth InputLabelProps={{ shrink: true }} />
+              <TextField 
+                label="Data do Checklist" 
+                type="date" 
+                value={date} 
+                onChange={(e) => setDate(e.target.value)} 
+                fullWidth 
+                InputLabelProps={{ shrink: true }}
+                helperText="Clique para alterar"
+              />
             </Grid>
             <Grid item xs={12} md={3}>
-              <TextField label="Hora" type="time" value={time} onChange={(e) => setTime(e.target.value)} fullWidth InputLabelProps={{ shrink: true }} />
+              <TextField 
+                label="Horário do Checklist" 
+                type="time" 
+                value={time} 
+                onChange={(e) => setTime(e.target.value)} 
+                fullWidth 
+                InputLabelProps={{ shrink: true }}
+                helperText="Clique para alterar"
+              />
             </Grid>
             <Grid item xs={12} md={3}>
-              <TextField select label="Turno" value={shift} onChange={(e) => setShift(e.target.value as Shift)} fullWidth>
+              <TextField 
+                select 
+                label="Turno" 
+                value={shift} 
+                onChange={(e) => setShift(e.target.value as Shift)} 
+                fullWidth
+              >
                 <MenuItem value="Manhã">Manhã</MenuItem>
                 <MenuItem value="Tarde">Tarde</MenuItem>
                 <MenuItem value="Noite">Noite</MenuItem>

@@ -1,5 +1,6 @@
 import { Box, Button, Card, CardContent, Grid, Stack, Typography } from '@mui/material';
 import type { ChecklistRecord, NonConformity } from '../types';
+import { generateChecklistPDF, generateNonConformityPDF } from '../utils/pdfGenerator';
 
 interface ReportsPageProps {
   checklists: ChecklistRecord[];
@@ -15,6 +16,14 @@ const ReportsPage = ({ checklists, nonConformities }: ReportsPageProps) => {
     }, {})
   ).sort((a, b) => b[1] - a[1]);
 
+  const handleGenerateChecklistPDF = () => {
+    generateChecklistPDF(checklists, nonConformities);
+  };
+
+  const handleGenerateNonConformityPDF = () => {
+    generateNonConformityPDF(nonConformities);
+  };
+
   return (
     <Box>
       <Typography variant="h4" gutterBottom>Relatórios</Typography>
@@ -22,11 +31,15 @@ const ReportsPage = ({ checklists, nonConformities }: ReportsPageProps) => {
         <Grid item xs={12} md={6}>
           <Card>
             <CardContent>
-              <Typography variant="h6">Relatório de Checklist</Typography>
+              <Typography variant="h6">📋 Relatório de Checklist</Typography>
               <Typography color="text.secondary">Total de checklists: {checklists.length}</Typography>
               <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-                <Button variant="contained">PDF</Button>
-                <Button variant="outlined">Excel</Button>
+                <Button variant="contained" onClick={handleGenerateChecklistPDF} disabled={checklists.length === 0}>
+                  📄 PDF
+                </Button>
+                <Button variant="outlined" disabled>
+                  📊 Excel (em breve)
+                </Button>
               </Stack>
             </CardContent>
           </Card>
@@ -34,7 +47,7 @@ const ReportsPage = ({ checklists, nonConformities }: ReportsPageProps) => {
         <Grid item xs={12} md={6}>
           <Card>
             <CardContent>
-              <Typography variant="h6">Relatório de Não Conformidades</Typography>
+              <Typography variant="h6">❌ Relatório de Não Conformidades</Typography>
               <Typography color="text.secondary">Total de registros: {nonConformities.length}</Typography>
               <Stack spacing={1} sx={{ mt: 2 }}>
                 {categoryCounts.map(([category, count]) => (
@@ -45,8 +58,12 @@ const ReportsPage = ({ checklists, nonConformities }: ReportsPageProps) => {
                 ))}
               </Stack>
               <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-                <Button variant="contained">WhatsApp</Button>
-                <Button variant="outlined">Diário</Button>
+                <Button variant="contained" onClick={handleGenerateNonConformityPDF} disabled={nonConformities.length === 0}>
+                  📄 PDF
+                </Button>
+                <Button variant="outlined" disabled>
+                  📱 WhatsApp (em breve)
+                </Button>
               </Stack>
             </CardContent>
           </Card>
