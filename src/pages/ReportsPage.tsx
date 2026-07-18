@@ -7,6 +7,14 @@ interface ReportsPageProps {
 }
 
 const ReportsPage = ({ checklists, nonConformities }: ReportsPageProps) => {
+  const categoryCounts = Object.entries(
+    nonConformities.reduce<Record<string, number>>((acc, entry) => {
+      const category = entry.category || 'Sem categoria';
+      acc[category] = (acc[category] || 0) + 1;
+      return acc;
+    }, {})
+  ).sort((a, b) => b[1] - a[1]);
+
   return (
     <Box>
       <Typography variant="h4" gutterBottom>Relatórios</Typography>
@@ -27,7 +35,15 @@ const ReportsPage = ({ checklists, nonConformities }: ReportsPageProps) => {
           <Card>
             <CardContent>
               <Typography variant="h6">Relatório de Não Conformidades</Typography>
-              <Typography color="text.secondary">Total de não conformidades: {nonConformities.length}</Typography>
+              <Typography color="text.secondary">Total de registros: {nonConformities.length}</Typography>
+              <Stack spacing={1} sx={{ mt: 2 }}>
+                {categoryCounts.map(([category, count]) => (
+                  <Box key={category} display="flex" justifyContent="space-between">
+                    <Typography>{category}</Typography>
+                    <Typography fontWeight={600}>{count}</Typography>
+                  </Box>
+                ))}
+              </Stack>
               <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
                 <Button variant="contained">WhatsApp</Button>
                 <Button variant="outlined">Diário</Button>

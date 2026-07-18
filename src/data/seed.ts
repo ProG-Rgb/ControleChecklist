@@ -2,6 +2,30 @@ import type { Category, ChecklistItem, Fleet, ServiceFront } from '../types';
 
 export const serviceFronts: ServiceFront[] = ['4001', '4002', '4003'];
 
+export const officialCategoryNames = [
+  'Sistema Elétrico',
+  'Condições Externas',
+  'Condições Internas',
+  'Elevador',
+  'Mesa de Giro',
+  'Motor',
+  'Radiadores',
+  'Corte de Pontas',
+  'Divisor de Linhas',
+  'Corte de Base',
+  'Trem de Rolo',
+  'Picador',
+  'Extrator Primário',
+  'Extrator Secundário',
+  'Compartimento de Bombas',
+  'Material Rodante',
+  'Cabine',
+  'Estrutura Geral',
+];
+
+export const getOfficialCategories = (): Category[] =>
+  officialCategoryNames.map((name, index) => ({ id: `cat-${index + 1}`, name, active: true }));
+
 export const seedFleets: Fleet[] = [
   {
     id: 'fleet-1',
@@ -21,16 +45,11 @@ export const seedFleets: Fleet[] = [
   },
 ];
 
-export const seedCategories: Category[] = [
-  { id: 'cat-1', name: 'Segurança', active: true },
-  { id: 'cat-2', name: 'Operação', active: true },
-  { id: 'cat-3', name: 'Manutenção', active: true },
-];
+export const seedCategories: Category[] = getOfficialCategories();
 
-export const seedItems: ChecklistItem[] = [
-  { id: 'item-1', categoryId: 'cat-1', name: 'Cinto de segurança', active: true },
-  { id: 'item-2', categoryId: 'cat-1', name: 'Extintor', active: true },
-  { id: 'item-3', categoryId: 'cat-2', name: 'Nível de combustível', active: true },
-  { id: 'item-4', categoryId: 'cat-2', name: 'Funcionamento da bomba', active: true },
-  { id: 'item-5', categoryId: 'cat-3', name: 'Estado dos pneus', active: true },
-];
+export const seedItems: ChecklistItem[] = getOfficialCategories().map((category, index) => ({
+  id: `item-${index + 1}`,
+  categoryId: category.id,
+  name: `Registro ${category.name}`,
+  active: true,
+}));

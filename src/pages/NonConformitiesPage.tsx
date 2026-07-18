@@ -15,12 +15,14 @@ const NonConformitiesPage = ({ nonConformities }: NonConformitiesPageProps) => {
           <Grid item xs={12} md={6} key={entry.id}>
             <Card>
               <CardContent>
-                <Typography variant="h6">{entry.item}</Typography>
+                <Typography variant="h6">{entry.category}</Typography>
                 <Typography color="text.secondary">{formatDate(entry.date)} • {entry.time} • {entry.shift}</Typography>
                 <Typography color="text.secondary">Frente: {entry.serviceFront} • Frota: {entry.fleetNumber}</Typography>
                 <Typography sx={{ mt: 1 }}>{entry.defect}</Typography>
+                {entry.observation ? <Typography color="text.secondary" sx={{ mt: 1 }}>{entry.observation}</Typography> : null}
                 <Box sx={{ mt: 2 }}>
                   <Chip label={entry.priority} sx={{ mr: 1 }} />
+                  {entry.gatecOs ? <Chip label={`O.S. ${entry.gatecOs}`} sx={{ mr: 1 }} /> : null}
                   <Chip label={entry.status} color={entry.status === 'Concluída' ? 'success' : 'warning'} />
                 </Box>
               </CardContent>

@@ -46,14 +46,15 @@ const DashboardPage = ({ checklists, fleets, nonConformities, items, categories 
     }, {})
   ).sort((a, b) => b - a);
 
-  const categoryRanking = Object.values(
+  const categoryRanking = Object.entries(
     filteredChecklists.reduce<Record<string, number>>((acc, record) => {
       record.items.forEach((item) => {
-        acc[item.categoryName] = (acc[item.categoryName] || 0) + 1;
+        const categoryName = item.categoryName || 'Geral';
+        acc[categoryName] = (acc[categoryName] || 0) + 1;
       });
       return acc;
     }, {})
-  ).sort((a, b) => b - a);
+  ).sort((a, b) => b[1] - a[1]);
 
   const shiftData = ['Manhã', 'Tarde', 'Noite'].map((shift) => ({
     name: shift,
@@ -100,7 +101,7 @@ const DashboardPage = ({ checklists, fleets, nonConformities, items, categories 
       </Grid>
       <Grid container spacing={2} sx={{ mt: 1 }}>
         <Grid item xs={12} md={6}><Card><CardContent><Typography variant="h6">Ranking por Frota</Typography><Stack spacing={1} sx={{ mt: 2 }}>{fleetRanking.slice(0, 5).map((value, index) => <Box key={index} display="flex" justifyContent="space-between"><span>Frota {index + 1}</span><strong>{value}</strong></Box>)}</Stack></CardContent></Card></Grid>
-        <Grid item xs={12} md={6}><Card><CardContent><Typography variant="h6">Ranking por Categoria</Typography><Stack spacing={1} sx={{ mt: 2 }}>{categoryRanking.slice(0, 5).map((value, index) => <Box key={index} display="flex" justifyContent="space-between"><span>{index + 1}</span><strong>{value}</strong></Box>)}</Stack></CardContent></Card></Grid>
+        <Grid item xs={12} md={6}><Card><CardContent><Typography variant="h6">Ranking por Categoria</Typography><Stack spacing={1} sx={{ mt: 2 }}>{categoryRanking.slice(0, 5).map(([name, value], index) => <Box key={name} display="flex" justifyContent="space-between"><span>{index + 1}. {name}</span><strong>{value}</strong></Box>)}</Stack></CardContent></Card></Grid>
       </Grid>
       <Grid container spacing={2} sx={{ mt: 1 }}>
         <Grid item xs={12} md={6}><Card><CardContent><Typography variant="h6">Comparativo por Turno</Typography><ResponsiveContainer width="100%" height={220}><BarChart data={shiftData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Bar dataKey="value" fill="#1976d2" /></BarChart></ResponsiveContainer></CardContent></Card></Grid>

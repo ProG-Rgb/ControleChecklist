@@ -63,11 +63,19 @@ export interface NonConformity {
   fleetNumber: string;
   fleetType: FleetType;
   category: string;
-  item: string;
+  item?: string;
   defect: string;
+  observation?: string;
   priority: NonConformityPriority;
-  gatecOs: string;
+  gatecOs?: string;
   status: NonConformityStatus;
+  createdAt: string;
+}
+
+export interface WhatsAppReport {
+  id: string;
+  checklistId: string;
+  text: string;
   createdAt: string;
 }
 

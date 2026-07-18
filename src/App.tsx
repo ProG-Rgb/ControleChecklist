@@ -23,7 +23,7 @@ import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import ReportProblemRoundedIcon from '@mui/icons-material/ReportProblemRounded';
 import AssessmentRoundedIcon from '@mui/icons-material/AssessmentRounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
-import type { Category, ChecklistItem, ChecklistRecord, Fleet, NonConformity, ServiceFront, Shift } from './types';
+import type { Category, ChecklistItem, ChecklistRecord, Fleet, NonConformity, ServiceFront, Shift, WhatsAppReport } from './types';
 import { storageService } from './services/storage';
 import DashboardPage from './pages/DashboardPage';
 import EquipmentPage from './pages/EquipmentPage';
@@ -55,6 +55,7 @@ function App() {
   const [items, setItems] = useState<ChecklistItem[]>([]);
   const [checklists, setChecklists] = useState<ChecklistRecord[]>([]);
   const [nonConformities, setNonConformities] = useState<NonConformity[]>([]);
+  const [lastSavedChecklist, setLastSavedChecklist] = useState<ChecklistRecord | null>(null);
   const [activeFleetId, setActiveFleetId] = useState<string>('');
 
   useEffect(() => {
@@ -121,17 +122,34 @@ function App() {
   };
 
   const handleSaveChecklist = (record: ChecklistRecord) => {
-    const next = [...checklists, record];
-    storageService.saveChecklists(next);
-    setChecklists(next);
-    refreshData();
+    const savedChecklist = storageService.saveChecklistIfNotDuplicate(record);
+    if (savedChecklist) {
+      setLastSavedChecklist(savedChecklist);
+      const updated = [...checklists, savedChecklist];
+      setChecklists(updated);
+      refreshData();
+    }
   };
 
   const handleSaveNonConformity = (entry: NonConformity) => {
-    const next = [...nonConformities, entry];
-    storageService.saveNonConformities(next);
-    setNonConformities(next);
-    refreshData();
+    const saved = storageService.saveNonConformityIfNotDuplicate(entry);
+    if (saved) {
+      const updated = [...nonConformities, saved];
+      setNonConformities(updated);
+      refreshData();
+    }
+  };
+
+  const handleSaveWhatsAppReport = (report: WhatsAppReport) => {
+    const saved = storageService.saveWhatsAppReport(report);
+    setLastSavedChecklist(null);
+    return saved;
+  };
+
+  const handleDeleteChecklist = (id: string) => {
+    storageService.deleteChecklist(id);
+    const next = checklists.filter((checklist) => checklist.id !== id);
+    setChecklists(next);
   };
 
   const drawer = (
@@ -191,11 +209,11 @@ function App() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage checklists={checklists} fleets={fleets} nonConformities={nonConformities} items={items} categories={categories} />} />
           <Route path="/equipamentos" element={<EquipmentPage fleets={fleets} onSaveFleet={handleSaveFleet} onDeleteFleet={handleDeleteFleet} />} />
-          <Route path="/novo-checklist" element={<NewChecklistPage fleets={activeFleets} items={items} categories={categories} onSaveChecklist={handleSaveChecklist} onSaveNonConformity={handleSaveNonConformity} />} />
-          <Route path="/historico" element={<HistoryPage checklists={checklists} />} />
+          <Route path="/novo-checklist" element={<NewChecklistPage fleets={activeFleets} items={items} categories={categories} onSaveChecklist={handleSaveChecklist} onSaveNonConformity={handleSaveNonConformity} onSaveWhatsAppReport={handleSaveWhatsAppReport} lastSavedChecklist={lastSavedChecklist} nonConformities={nonConformities} />} />
+          <Route path="/historico" element={<HistoryPage checklists={checklists} onDeleteChecklist={handleDeleteChecklist} />} />
           <Route path="/nao-conformidades" element={<NonConformitiesPage nonConformities={nonConformities} />} />
           <Route path="/relatorios" element={<ReportsPage checklists={checklists} nonConformities={nonConformities} />} />
-          <Route path="/configuracoes" element={<SettingsPage categories={categories} items={items} onSaveCategory={handleSaveCategory} onDeleteCategory={handleDeleteCategory} onSaveItem={handleSaveItem} />} />
+          <Route path="/configuracoes" element={<SettingsPage categories={categories} />} />
         </Routes>
       </Box>
     </Box>
