@@ -1,6 +1,7 @@
 import { Box, Button, Card, CardContent, Chip, Grid, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
-import type { Category, ChecklistItem, ChecklistRecord, Fleet, NonConformity, Shift } from '../types';
+import type { Category, ChecklistItem, ChecklistRecord, Fleet, FleetType, NonConformity, Shift } from '../types';
+import { getChecklistTemplate } from '../data/checklistTemplates';
 
 interface NewChecklistPageProps {
   fleets: Fleet[];
@@ -24,7 +25,7 @@ const NewChecklistPage = ({ fleets, items, categories, onSaveChecklist, onSaveNo
   const [shift, setShift] = useState<Shift>('Manhã');
   const [fleetId, setFleetId] = useState('');
   const [draft, setDraft] = useState<NonConformityDraft>({
-    categoryId: categories[0]?.id ?? '',
+    categoryId: '',
     itemId: '',
     defect: '',
     observation: '',
@@ -38,16 +39,19 @@ const NewChecklistPage = ({ fleets, items, categories, onSaveChecklist, onSaveNo
     }
   }, [fleets, fleetId]);
 
-  useEffect(() => {
-    if (!categories.some((category) => category.id === draft.categoryId) && categories.length > 0) {
-      setDraft((current) => ({ ...current, categoryId: categories[0].id }));
-    }
-  }, [categories, draft.categoryId]);
-
   const selectedFleet = useMemo(() => fleets.find((fleet) => fleet.id === fleetId), [fleets, fleetId]);
+  const checklistTemplate = useMemo(() => (selectedFleet ? getChecklistTemplate(selectedFleet.type) : undefined), [selectedFleet]);
+  const templateCategories = useMemo(() => checklistTemplate?.categories ?? [], [checklistTemplate]);
+
+  useEffect(() => {
+    if (templateCategories.length > 0 && !templateCategories.some((category) => category.id === draft.categoryId)) {
+      setDraft((current) => ({ ...current, categoryId: templateCategories[0].id }));
+    }
+  }, [templateCategories, draft.categoryId]);
+  const templateItems = useMemo(() => checklistTemplate?.items ?? [], [checklistTemplate]);
   const availableItems = useMemo(
-    () => items.filter((item) => item.categoryId === draft.categoryId && item.active),
-    [items, draft.categoryId]
+    () => templateItems.filter((item) => item.categoryId === draft.categoryId && item.active),
+    [templateItems, draft.categoryId]
   );
 
   useEffect(() => {
@@ -66,9 +70,9 @@ const NewChecklistPage = ({ fleets, items, categories, onSaveChecklist, onSaveNo
     if (!selectedFleet) return;
 
     const createdAt = new Date().toISOString();
-    const checklistItems: ChecklistRecord['items'] = items.map((item) => {
+    const checklistItems: ChecklistRecord['items'] = templateItems.map((item) => {
       const defect = defects.find((entry) => entry.itemId === item.id);
-      const category = categories.find((category) => category.id === item.categoryId);
+      const category = templateCategories.find((category) => category.id === item.categoryId);
       return {
         itemId: item.id,
         itemName: item.name,
@@ -97,8 +101,8 @@ const NewChecklistPage = ({ fleets, items, categories, onSaveChecklist, onSaveNo
     onSaveChecklist(checklist);
 
     defects.forEach((entry) => {
-      const category = categories.find((item) => item.id === entry.categoryId);
-      const item = items.find((currentItem) => currentItem.id === entry.itemId);
+      const category = templateCategories.find((item) => item.id === entry.categoryId);
+      const item = templateItems.find((currentItem) => currentItem.id === entry.itemId);
       const nonConformity: NonConformity = {
         id: crypto.randomUUID(),
         checklistId: checklist.id,
@@ -124,7 +128,7 @@ const NewChecklistPage = ({ fleets, items, categories, onSaveChecklist, onSaveNo
     setTime(new Date().toTimeString().slice(0, 5));
     setShift('Manhã');
     setFleetId(fleets[0]?.id ?? '');
-    setDraft({ categoryId: categories[0]?.id ?? '', itemId: '', defect: '', observation: '', priority: 'Média' });
+    setDraft({ categoryId: templateCategories[0]?.id ?? '', itemId: '', defect: '', observation: '', priority: 'Média' });
     setDefects([]);
   };
 
@@ -177,7 +181,7 @@ const NewChecklistPage = ({ fleets, items, categories, onSaveChecklist, onSaveNo
             <Grid container spacing={2}>
               <Grid item xs={12} md={3}>
                 <TextField select label="Categoria" value={draft.categoryId} onChange={(e) => setDraft((current) => ({ ...current, categoryId: e.target.value, itemId: '' }))} fullWidth>
-                  {categories.map((category) => (
+                  {templateCategories.map((category) => (
                     <MenuItem key={category.id} value={category.id}>{category.name}</MenuItem>
                   ))}
                 </TextField>
