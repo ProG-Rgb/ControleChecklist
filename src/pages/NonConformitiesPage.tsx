@@ -16,7 +16,7 @@ const NonConformitiesPage = ({ nonConformities }: NonConformitiesPageProps) => {
             <Card>
               <CardContent>
                 <Typography variant="h6">{entry.category}</Typography>
-                <Typography color="text.secondary">{formatDate(entry.date)} • {entry.time} • {entry.shift}</Typography>
+                <Typography color="text.secondary">{formatDate(entry.date)} • {entry.time} • Turnos: {entry.turnos.join(', ')}</Typography>
                 <Typography color="text.secondary">Frente: {entry.serviceFront} • Frota: {entry.fleetNumber}</Typography>
                 <Typography sx={{ mt: 1 }}>{entry.defect}</Typography>
                 {entry.observation ? <Typography color="text.secondary" sx={{ mt: 1 }}>{entry.observation}</Typography> : null}

@@ -55,7 +55,7 @@ export const buildChecklistWhatsAppReportText = (checklists: ChecklistRecord[], 
       lines.push('');
       lines.push(`Data: ${formatDate(checklist.date)}`);
       lines.push(`Hora: ${checklist.time}`);
-      lines.push(`Turno: ${checklist.shift}`);
+      lines.push(`Turnos realizados: ${checklist.turnos.join(', ')}`);
       lines.push(`Frente: ${checklist.serviceFront}`);
       lines.push(`Frota: ${checklist.fleetNumber}`);
       lines.push(`Tipo: ${checklist.fleetType}`);
@@ -133,7 +133,7 @@ export const generateChecklistPDF = (checklists: ChecklistRecord[], nonConformit
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px;">
               <div><div class="label">Data</div><div class="value">${escapeHtml(formatDate(checklist.date))}</div></div>
               <div><div class="label">Hora</div><div class="value">${escapeHtml(checklist.time)}</div></div>
-              <div><div class="label">Turno</div><div class="value">${escapeHtml(checklist.shift)}</div></div>
+              <div><div class="label">Turnos</div><div class="value">${escapeHtml(checklist.turnos.join(', '))}</div></div>
               <div><div class="label">Frente</div><div class="value">${escapeHtml(checklist.serviceFront)}</div></div>
               <div><div class="label">Frota</div><div class="value">${escapeHtml(checklist.fleetNumber)}</div></div>
               <div><div class="label">Tipo</div><div class="value">${escapeHtml(checklist.fleetType)}</div></div>
@@ -221,7 +221,7 @@ export const generateNonConformityPDF = (nonConformities: NonConformity[]) => {
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 8px;">
             <div><div class="label">Data</div><div class="value">${escapeHtml(formatDate(nc.date))}</div></div>
             <div><div class="label">Hora</div><div class="value">${escapeHtml(nc.time)}</div></div>
-            <div><div class="label">Turno</div><div class="value">${escapeHtml(nc.shift)}</div></div>
+            <div><div class="label">Turnos</div><div class="value">${escapeHtml(nc.turnos.join(', '))}</div></div>
             <div><div class="label">Frente</div><div class="value">${escapeHtml(nc.serviceFront)}</div></div>
             <div><div class="label">Frota</div><div class="value">${escapeHtml(nc.fleetNumber)}</div></div>
             <div><div class="label">Tipo</div><div class="value">${escapeHtml(nc.fleetType)}</div></div>

@@ -2,7 +2,7 @@ export type ServiceFront = '4001' | '4002' | '4003';
 
 export type FleetType = 'Colhedora' | 'Trator';
 export type FleetStatus = 'Ativo' | 'Inativo';
-export type Shift = 'Manhã' | 'Tarde' | 'Noite';
+export type Shift = 'A' | 'B' | 'C';
 export type ChecklistStatus = 'CONFORME' | 'NÃO CONFORME';
 export type NonConformityPriority = 'Baixa' | 'Média' | 'Alta';
 export type NonConformityStatus = 'Pendente' | 'O.S. Aberta' | 'Em Manutenção' | 'Concluída';
@@ -33,7 +33,7 @@ export interface ChecklistRecord {
   id: string;
   date: string;
   time: string;
-  shift: Shift;
+  turnos: Shift[];
   fleetId: string;
   fleetNumber: string;
   fleetType: FleetType;
@@ -57,7 +57,7 @@ export interface NonConformity {
   checklistId: string;
   date: string;
   time: string;
-  shift: Shift;
+  turnos: Shift[];
   serviceFront: ServiceFront;
   fleetId: string;
   fleetNumber: string;

@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Card, CardContent, Grid, Stack, Typography } from '@mui/material';
 import { useState } from 'react';
+import * as XLSX from 'xlsx';
 import type { ChecklistRecord, NonConformity } from '../types';
 import { buildChecklistWhatsAppReportText, generateChecklistPDF, generateNonConformityPDF } from '../utils/pdfGenerator';
 
@@ -43,7 +44,7 @@ const ReportsPage = ({ checklists, nonConformities }: ReportsPageProps) => {
       return {
         Data: checklist.date,
         Hora: checklist.time,
-        Turno: checklist.shift,
+        Turnos: checklist.turnos.join(', '),
         Frente: checklist.serviceFront,
         Frota: checklist.fleetNumber,
         Tipo: checklist.fleetType,
@@ -57,7 +58,7 @@ const ReportsPage = ({ checklists, nonConformities }: ReportsPageProps) => {
     const rowsNonConformities = nonConformities.map((entry) => ({
       Data: entry.date,
       Hora: entry.time,
-      Turno: entry.shift,
+      Turnos: entry.turnos.join(', '),
       Frente: entry.serviceFront,
       Frota: entry.fleetNumber,
       Tipo: entry.fleetType,
@@ -70,18 +71,16 @@ const ReportsPage = ({ checklists, nonConformities }: ReportsPageProps) => {
       Status: entry.status,
     }));
 
-    const worksheetChecklist = document.createElement('div');
-    const worksheetNonConformities = document.createElement('div');
-    worksheetChecklist.innerHTML = JSON.stringify(rowsChecklist);
-    worksheetNonConformities.innerHTML = JSON.stringify(rowsNonConformities);
+    const workbook = XLSX.utils.book_new();
+    const worksheetChecklist = XLSX.utils.json_to_sheet(rowsChecklist);
+    const worksheetNonConformities = XLSX.utils.json_to_sheet(rowsNonConformities);
 
-    const workbook = {
-      Checklists: rowsChecklist,
-      'Não Conformidades': rowsNonConformities,
-    };
+    XLSX.utils.book_append_sheet(workbook, worksheetChecklist, 'CHECKLISTS');
+    XLSX.utils.book_append_sheet(workbook, worksheetNonConformities, 'NÃO CONFORMIDADES');
 
-    const workbookBlob = new Blob([JSON.stringify(workbook, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(workbookBlob);
+    const workbookBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    const blob = new Blob([workbookBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = 'relatorios.xlsx';

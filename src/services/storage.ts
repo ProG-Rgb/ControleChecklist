@@ -169,7 +169,7 @@ export const storageService = {
         item.date === checklist.date &&
         item.time === checklist.time &&
         item.fleetId === checklist.fleetId &&
-        item.shift === checklist.shift
+        item.turnos.join(',') === checklist.turnos.join(',')
     );
     if (!isDuplicate) {
       const updated = [...existing, checklist];

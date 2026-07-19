@@ -24,7 +24,7 @@ const DashboardPage = ({ checklists, fleets, nonConformities, items, categories 
     const matchesFront = !filters.serviceFront || record.serviceFront === filters.serviceFront;
     const matchesFleet = !filters.fleetId || record.fleetId === filters.fleetId;
     const matchesType = !filters.fleetType || record.fleetType === filters.fleetType;
-    const matchesShift = !filters.shift || record.shift === filters.shift;
+    const matchesShift = !filters.shift || record.turnos.includes(filters.shift);
     return matchesPeriod && matchesStartDate && matchesEndDate && matchesFront && matchesFleet && matchesType && matchesShift;
   });
 
@@ -35,7 +35,7 @@ const DashboardPage = ({ checklists, fleets, nonConformities, items, categories 
     const matchesFront = !filters.serviceFront || entry.serviceFront === filters.serviceFront;
     const matchesFleet = !filters.fleetId || entry.fleetId === filters.fleetId;
     const matchesType = !filters.fleetType || entry.fleetType === filters.fleetType;
-    const matchesShift = !filters.shift || entry.shift === filters.shift;
+    const matchesShift = !filters.shift || entry.turnos.includes(filters.shift);
     return matchesPeriod && matchesStartDate && matchesEndDate && matchesFront && matchesFleet && matchesType && matchesShift;
   });
 
@@ -62,6 +62,20 @@ const DashboardPage = ({ checklists, fleets, nonConformities, items, categories 
   ).sort((a, b) => b[1] - a[1]);
 
   const shiftMetrics = useMemo(() => getShiftSummary(filteredChecklists), [filteredChecklists]);
+  const dailyCoverage = useMemo(() => {
+    const byDate = filteredChecklists.reduce<Record<string, Set<Shift>>>((acc, record) => {
+      const current = acc[record.date] ?? new Set<Shift>();
+      record.turnos.forEach((turno) => current.add(turno));
+      acc[record.date] = current;
+      return acc;
+    }, {});
+
+    return Object.entries(byDate).map(([date, turnos]) => ({
+      date: formatDate(date),
+      coverage: turnos.size,
+      turnos: Array.from(turnos).sort().join(', '),
+    })).sort((a, b) => a.date.localeCompare(b.date));
+  }, [filteredChecklists]);
   const shiftChartData = shiftMetrics.map((metric) => ({
     name: metric.name,
     checklistCount: metric.checklistCount,
@@ -93,7 +107,7 @@ const DashboardPage = ({ checklists, fleets, nonConformities, items, categories 
           <Grid item xs={12} md={2}><TextField select label="Frente" value={filters.serviceFront ?? ''} onChange={(e) => setFilters({ ...filters, serviceFront: e.target.value as ServiceFront })} fullWidth><MenuItem value="">Todas</MenuItem>{serviceFronts.map((front) => <MenuItem key={front} value={front}>{front}</MenuItem>)}</TextField></Grid>
           <Grid item xs={12} md={2}><TextField select label="Frota" value={filters.fleetId ?? ''} onChange={(e) => setFilters({ ...filters, fleetId: e.target.value })} fullWidth><MenuItem value="">Todas</MenuItem>{fleets.map((fleet) => <MenuItem key={fleet.id} value={fleet.id}>{fleet.fleetNumber}</MenuItem>)}</TextField></Grid>
           <Grid item xs={12} md={2}><TextField select label="Tipo" value={filters.fleetType ?? ''} onChange={(e) => setFilters({ ...filters, fleetType: e.target.value as 'Colhedora' | 'Trator' })} fullWidth><MenuItem value="">Todos</MenuItem><MenuItem value="Colhedora">Colhedora</MenuItem><MenuItem value="Trator">Trator</MenuItem></TextField></Grid>
-          <Grid item xs={12} md={2}><TextField select label="Turno" value={filters.shift ?? ''} onChange={(e) => setFilters({ ...filters, shift: e.target.value as Shift })} fullWidth><MenuItem value="">Todos</MenuItem><MenuItem value="Manhã">Manhã</MenuItem><MenuItem value="Tarde">Tarde</MenuItem><MenuItem value="Noite">Noite</MenuItem></TextField></Grid>
+          <Grid item xs={12} md={2}><TextField select label="Turno" value={filters.shift ?? ''} onChange={(e) => setFilters({ ...filters, shift: e.target.value as Shift })} fullWidth><MenuItem value="">Todos</MenuItem><MenuItem value="A">A</MenuItem><MenuItem value="B">B</MenuItem><MenuItem value="C">C</MenuItem></TextField></Grid>
         </Grid>
       </Paper>
       <Grid container spacing={2}>
@@ -120,7 +134,10 @@ const DashboardPage = ({ checklists, fleets, nonConformities, items, categories 
       </Grid>
       <Grid container spacing={2} sx={{ mt: 1 }}>
         <Grid item xs={12} md={6}><Card><CardContent><Typography variant="h6">Comparativo por Turno</Typography><ResponsiveContainer width="100%" height={220}><BarChart data={shiftChartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis allowDecimals={false} /><Tooltip formatter={(value, name) => name === 'checklistCount' ? [`${value} checklists`, 'Checklists'] : [`${value}%`, 'Participação']} /><Bar dataKey="checklistCount" fill="#1976d2" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></CardContent></Card></Grid>
-        <Grid item xs={12} md={6}><Card><CardContent><Typography variant="h6">Evolução diária</Typography><ResponsiveContainer width="100%" height={220}><LineChart data={evolutionData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Line type="monotone" dataKey="value" stroke="#2e7d32" /></LineChart></ResponsiveContainer></CardContent></Card></Grid>
+        <Grid item xs={12} md={6}><Card><CardContent><Typography variant="h6">Cobertura diária</Typography><Stack spacing={1} sx={{ mt: 2 }}>{dailyCoverage.map((entry) => <Box key={entry.date} display="flex" justifyContent="space-between"><span>{entry.date}</span><strong>{entry.coverage} turno(s): {entry.turnos}</strong></Box>)}</Stack></CardContent></Card></Grid>
+      </Grid>
+      <Grid container spacing={2} sx={{ mt: 1 }}>
+        <Grid item xs={12}><Card><CardContent><Typography variant="h6">Evolução diária</Typography><ResponsiveContainer width="100%" height={220}><LineChart data={evolutionData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Line type="monotone" dataKey="value" stroke="#2e7d32" /></LineChart></ResponsiveContainer></CardContent></Card></Grid>
       </Grid>
     </Box>
   );

@@ -1,9 +1,9 @@
 import type { ChecklistRecord, NonConformity, Shift } from '../types';
 
 const shiftLabels: Record<Shift, string> = {
-  Manhã: 'Turno A',
-  Tarde: 'Turno B',
-  Noite: 'Turno C',
+  A: 'Turno A',
+  B: 'Turno B',
+  C: 'Turno C',
 };
 
 export interface ShiftMetric {
@@ -19,8 +19,8 @@ export interface ShiftMetric {
 export const getShiftSummary = (checklists: ChecklistRecord[]): ShiftMetric[] => {
   const totalChecklists = checklists.length;
 
-  return (['Manhã', 'Tarde', 'Noite'] as Shift[]).map((shift) => {
-    const shiftChecklists = checklists.filter((record) => record.shift === shift);
+  return (['A', 'B', 'C'] as Shift[]).map((shift) => {
+    const shiftChecklists = checklists.filter((record) => record.turnos.includes(shift));
     const totalItems = shiftChecklists.reduce((sum, record) => sum + record.items.length, 0);
     const nonConformItems = shiftChecklists.reduce(
       (sum, record) => sum + record.items.filter((item) => item.status === 'NÃO CONFORME').length,
@@ -60,7 +60,7 @@ export const generateWhatsAppReport = (
 
   const date = new Date(checklist.date).toLocaleDateString('pt-BR');
   const time = checklist.time;
-  const header = `📋 RELATÓRIO DE CHECKLIST\n\n🏭 Equipamento: ${checklist.fleetNumber}\n⏰ Data: ${date} | Horário: ${time}\n📍 Frente: ${checklist.serviceFront}\n🔄 Turno: ${checklist.shift}\n`;
+  const header = `📋 RELATÓRIO DE CHECKLIST\n\n🏭 Equipamento: ${checklist.fleetNumber}\n⏰ Data: ${date} | Horário: ${time}\n📍 Frente: ${checklist.serviceFront}\n🔄 Turnos realizados: ${checklist.turnos.join(', ')}\n`;
 
   if (checklistNonConformities.length === 0) {
     return `${header}✅ Equipamento inspecionado sem não conformidades. Demais itens conforme.\n\n${summaryBlock}`;

@@ -44,7 +44,7 @@ const HistoryPage = ({ checklists, onDeleteChecklist }: HistoryPageProps) => {
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <Box sx={{ flex: 1 }}>
                     <Typography variant="h6">Checklist {checklist.fleetNumber}</Typography>
-                    <Typography color="text.secondary">{formatDate(checklist.date)} • {checklist.time} • {checklist.shift}</Typography>
+                    <Typography color="text.secondary">{formatDate(checklist.date)} • {checklist.time} • Turnos: {checklist.turnos.join(', ')}</Typography>
                     <Typography color="text.secondary">Frota: {checklist.fleetNumber} • Frente: {checklist.serviceFront}</Typography>
                     <Typography sx={{ mt: 1 }}>Categorias: {checklist.items.length}</Typography>
                     <Box sx={{ mt: 1 }}>

@@ -38,7 +38,7 @@ const NewChecklistPage = ({
 }: NewChecklistPageProps) => {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [time, setTime] = useState(new Date().toTimeString().slice(0, 5));
-  const [shift, setShift] = useState<Shift>('Manhã');
+  const [selectedTurns, setSelectedTurns] = useState<Shift[]>(['A']);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [generatedReportText, setGeneratedReportText] = useState('');
   const [fleetId, setFleetId] = useState('');
@@ -104,7 +104,7 @@ const NewChecklistPage = ({
       id: crypto.randomUUID(),
       date,
       time,
-      shift,
+      turnos: selectedTurns,
       fleetId: selectedFleet.id,
       fleetNumber: selectedFleet.fleetNumber,
       fleetType: selectedFleet.type,
@@ -122,7 +122,7 @@ const NewChecklistPage = ({
         checklistId: checklist.id,
         date,
         time,
-        shift,
+        turnos: selectedTurns,
         serviceFront: selectedFleet.serviceFront,
         fleetId: selectedFleet.id,
         fleetNumber: selectedFleet.fleetNumber,
@@ -141,7 +141,7 @@ const NewChecklistPage = ({
 
     setDate(new Date().toISOString().slice(0, 10));
     setTime(new Date().toTimeString().slice(0, 5));
-    setShift('Manhã');
+    setSelectedTurns(['A']);
     setFleetId(fleets[0]?.id ?? '');
     setDraft({ categoryId: templateCategories[0]?.id ?? '', defect: '', observation: '', priority: 'Média', gatecOs: '' });
     setDefects([]);
@@ -197,17 +197,28 @@ const NewChecklistPage = ({
               />
             </Grid>
             <Grid item xs={12} md={3}>
-              <TextField 
-                select 
-                label="Turno" 
-                value={shift} 
-                onChange={(e) => setShift(e.target.value as Shift)} 
-                fullWidth
-              >
-                <MenuItem value="Manhã">Manhã</MenuItem>
-                <MenuItem value="Tarde">Tarde</MenuItem>
-                <MenuItem value="Noite">Noite</MenuItem>
-              </TextField>
+              <Box sx={{ border: '1px solid #d0d7de', borderRadius: 1, p: 2 }}>
+                <Typography variant="subtitle2" gutterBottom>Turnos realizados</Typography>
+                <Stack spacing={1}>
+                  {(['A', 'B', 'C'] as Shift[]).map((turno) => (
+                    <label key={turno} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedTurns.includes(turno)}
+                        onChange={() => {
+                          setSelectedTurns((current) => {
+                            if (current.includes(turno)) {
+                              return current.filter((item) => item !== turno);
+                            }
+                            return [...current, turno];
+                          });
+                        }}
+                      />
+                      <span>Turno {turno}</span>
+                    </label>
+                  ))}
+                </Stack>
+              </Box>
             </Grid>
             <Grid item xs={12} md={3}>
               <TextField select label="Frota" value={fleetId} onChange={(e) => setFleetId(e.target.value)} fullWidth>
@@ -284,7 +295,7 @@ const NewChecklistPage = ({
             </Stack>
           ) : null}
 
-          <Button variant="contained" sx={{ mt: 3 }} onClick={handleSubmit}>
+          <Button variant="contained" sx={{ mt: 3 }} onClick={handleSubmit} disabled={selectedTurns.length === 0}>
             Finalizar Checklist
           </Button>
         </CardContent>
