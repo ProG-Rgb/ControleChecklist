@@ -209,7 +209,7 @@ function App() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage checklists={checklists} fleets={fleets} nonConformities={nonConformities} items={items} categories={categories} />} />
           <Route path="/equipamentos" element={<EquipmentPage fleets={fleets} onSaveFleet={handleSaveFleet} onDeleteFleet={handleDeleteFleet} />} />
-          <Route path="/novo-checklist" element={<NewChecklistPage fleets={activeFleets} items={items} categories={categories} onSaveChecklist={handleSaveChecklist} onSaveNonConformity={handleSaveNonConformity} onSaveWhatsAppReport={handleSaveWhatsAppReport} lastSavedChecklist={lastSavedChecklist} nonConformities={nonConformities} />} />
+          <Route path="/novo-checklist" element={<NewChecklistPage fleets={activeFleets} items={items} categories={categories} allChecklists={checklists} onSaveChecklist={handleSaveChecklist} onSaveNonConformity={handleSaveNonConformity} onSaveWhatsAppReport={handleSaveWhatsAppReport} lastSavedChecklist={lastSavedChecklist} nonConformities={nonConformities} />} />
           <Route path="/historico" element={<HistoryPage checklists={checklists} onDeleteChecklist={handleDeleteChecklist} />} />
           <Route path="/nao-conformidades" element={<NonConformitiesPage nonConformities={nonConformities} />} />
           <Route path="/relatorios" element={<ReportsPage checklists={checklists} nonConformities={nonConformities} />} />

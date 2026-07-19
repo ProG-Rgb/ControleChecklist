@@ -1,14 +1,69 @@
-import type { ChecklistRecord, NonConformity } from '../types';
+import type { ChecklistRecord, NonConformity, Shift } from '../types';
 
-export const generateWhatsAppReport = (checklist: ChecklistRecord, nonConformities: NonConformity[]): string => {
+const shiftLabels: Record<Shift, string> = {
+  Manhã: 'Turno A',
+  Tarde: 'Turno B',
+  Noite: 'Turno C',
+};
+
+export interface ShiftMetric {
+  name: string;
+  shift: Shift;
+  checklistCount: number;
+  equipmentCount: number;
+  itemCount: number;
+  nonConformItemCount: number;
+  participationPercent: number;
+}
+
+export const getShiftSummary = (checklists: ChecklistRecord[]): ShiftMetric[] => {
+  const totalChecklists = checklists.length;
+
+  return (['Manhã', 'Tarde', 'Noite'] as Shift[]).map((shift) => {
+    const shiftChecklists = checklists.filter((record) => record.shift === shift);
+    const totalItems = shiftChecklists.reduce((sum, record) => sum + record.items.length, 0);
+    const nonConformItems = shiftChecklists.reduce(
+      (sum, record) => sum + record.items.filter((item) => item.status === 'NÃO CONFORME').length,
+      0,
+    );
+    const equipmentCount = new Set(shiftChecklists.map((record) => record.fleetNumber)).size;
+    const participationPercent = totalChecklists > 0 ? Math.round((shiftChecklists.length / totalChecklists) * 100) : 0;
+
+    return {
+      name: shiftLabels[shift],
+      shift,
+      checklistCount: shiftChecklists.length,
+      equipmentCount,
+      itemCount: totalItems,
+      nonConformItemCount: nonConformItems,
+      participationPercent,
+    };
+  });
+};
+
+const buildShiftSummaryText = (checklists: ChecklistRecord[]): string => {
+  const shiftSummary = getShiftSummary(checklists);
+  const winner = shiftSummary.reduce((best, current) => current.checklistCount > best.checklistCount ? current : best, shiftSummary[0]);
+
+  const lines = shiftSummary.map((metric) => `${metric.name}: ${metric.checklistCount} checklists (${metric.participationPercent}%)`);
+
+  return `📊 RESUMO POR TURNO\n\n${lines.join('\n')}\n\n🏆 Turno com maior produtividade: ${winner.name}`;
+};
+
+export const generateWhatsAppReport = (
+  checklist: ChecklistRecord,
+  nonConformities: NonConformity[],
+  allChecklists: ChecklistRecord[] = [checklist],
+): string => {
   const checklistNonConformities = nonConformities.filter((nc) => nc.checklistId === checklist.id);
+  const summaryBlock = buildShiftSummaryText(allChecklists);
 
   const date = new Date(checklist.date).toLocaleDateString('pt-BR');
   const time = checklist.time;
   const header = `📋 RELATÓRIO DE CHECKLIST\n\n🏭 Equipamento: ${checklist.fleetNumber}\n⏰ Data: ${date} | Horário: ${time}\n📍 Frente: ${checklist.serviceFront}\n🔄 Turno: ${checklist.shift}\n`;
 
   if (checklistNonConformities.length === 0) {
-    return `${header}✅ Equipamento inspecionado sem não conformidades. Demais itens conforme.`;
+    return `${header}✅ Equipamento inspecionado sem não conformidades. Demais itens conforme.\n\n${summaryBlock}`;
   }
 
   const defects = checklistNonConformities
@@ -19,7 +74,7 @@ export const generateWhatsAppReport = (checklist: ChecklistRecord, nonConformiti
     })
     .join('\n\n');
 
-  return `${header}❌ NÃO CONFORMIDADES REGISTRADAS:\n\n${defects}\n\n✅ Demais itens conforme.`;
+  return `${header}❌ NÃO CONFORMIDADES REGISTRADAS:\n\n${defects}\n\n✅ Demais itens conforme.\n\n${summaryBlock}`;
 };
 
 export const formatReportForEditing = (text: string): string => {

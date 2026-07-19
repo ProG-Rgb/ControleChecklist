@@ -81,6 +81,8 @@ export interface WhatsAppReport {
 
 export interface DashboardFilters {
   period?: string;
+  startDate?: string;
+  endDate?: string;
   serviceFront?: ServiceFront;
   fleetId?: string;
   fleetType?: FleetType;

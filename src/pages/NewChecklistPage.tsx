@@ -9,6 +9,7 @@ interface NewChecklistPageProps {
   fleets: Fleet[];
   items: ChecklistItem[];
   categories: Category[];
+  allChecklists: ChecklistRecord[];
   onSaveChecklist: (record: ChecklistRecord) => void;
   onSaveNonConformity: (entry: NonConformity) => void;
   onSaveWhatsAppReport: (report: WhatsAppReport) => void;
@@ -27,7 +28,8 @@ interface NonConformityDraft {
 const NewChecklistPage = ({ 
   fleets, 
   items, 
-  categories, 
+  categories,
+  allChecklists,
   onSaveChecklist, 
   onSaveNonConformity, 
   onSaveWhatsAppReport, 
@@ -58,7 +60,7 @@ const NewChecklistPage = ({
   useEffect(() => {
     if (lastSavedChecklist) {
       const checklistNonConformities = nonConformities.filter((nc) => nc.checklistId === lastSavedChecklist.id);
-      const reportText = generateWhatsAppReport(lastSavedChecklist, checklistNonConformities);
+      const reportText = generateWhatsAppReport(lastSavedChecklist, checklistNonConformities, allChecklists);
       setGeneratedReportText(reportText);
       setReportDialogOpen(true);
     }
