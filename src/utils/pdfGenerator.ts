@@ -1,7 +1,104 @@
 import type { ChecklistRecord, NonConformity } from '../types';
 import { formatDate } from './formatters';
 
+const escapeHtml = (value: string | undefined | null) => {
+  if (!value) return '-';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+};
+
+const sortChronologically = <T extends { date: string; time: string; createdAt?: string }>(items: T[]) => {
+  return [...items].sort((a, b) => {
+    const aDate = a.createdAt ? new Date(a.createdAt).getTime() : new Date(`${a.date}T${a.time}`).getTime();
+    const bDate = b.createdAt ? new Date(b.createdAt).getTime() : new Date(`${b.date}T${b.time}`).getTime();
+    return bDate - aDate;
+  });
+};
+
+const buildChecklistDetails = (checklists: ChecklistRecord[], nonConformities: NonConformity[]) => {
+  const nonConformityByChecklist = new Map<string, NonConformity[]>();
+  nonConformities.forEach((entry) => {
+    const existing = nonConformityByChecklist.get(entry.checklistId) ?? [];
+    existing.push(entry);
+    nonConformityByChecklist.set(entry.checklistId, existing);
+  });
+
+  return sortChronologically(checklists).map((checklist) => {
+    const checklistNonConformities = sortChronologically(nonConformityByChecklist.get(checklist.id) ?? []);
+    const totalItems = checklist.items.length;
+    const conformeItems = checklist.items.filter((item) => item.status === 'CONFORME').length;
+    const naoConformeItems = checklist.items.filter((item) => item.status === 'NÃO CONFORME').length;
+    const compliancePercent = totalItems > 0 ? Math.round((conformeItems / totalItems) * 100) : 0;
+
+    return {
+      checklist,
+      checklistNonConformities,
+      totalItems,
+      conformeItems,
+      naoConformeItems,
+      compliancePercent,
+    };
+  });
+};
+
+export const buildChecklistWhatsAppReportText = (checklists: ChecklistRecord[], nonConformities: NonConformity[]) => {
+  const details = buildChecklistDetails(checklists, nonConformities);
+
+  return details
+    .map(({ checklist, checklistNonConformities, totalItems, conformeItems, naoConformeItems, compliancePercent }) => {
+      const lines: string[] = [];
+      lines.push('RELATÓRIO DE CHECKLIST');
+      lines.push('');
+      lines.push(`Data: ${formatDate(checklist.date)}`);
+      lines.push(`Hora: ${checklist.time}`);
+      lines.push(`Turno: ${checklist.shift}`);
+      lines.push(`Frente: ${checklist.serviceFront}`);
+      lines.push(`Frota: ${checklist.fleetNumber}`);
+      lines.push(`Tipo: ${checklist.fleetType}`);
+      lines.push('');
+      lines.push('NÃO CONFORMIDADES');
+      lines.push('');
+
+      if (checklistNonConformities.length === 0) {
+        lines.push('Nenhuma não conformidade registrada.');
+      } else {
+        checklistNonConformities.forEach((entry) => {
+          lines.push(`Categoria: ${entry.category}`);
+          lines.push(`Item: ${entry.item || '-'}`);
+          lines.push(`Defeito: ${entry.defect}`);
+          if (entry.observation) lines.push(`Observação: ${entry.observation}`);
+          lines.push(`Prioridade: ${entry.priority}`);
+          if (entry.gatecOs) lines.push(`O.S. GATEC: ${entry.gatecOs}`);
+          lines.push(`Status: ${entry.status}`);
+          lines.push('');
+        });
+      }
+
+      lines.push('Demais itens conforme.');
+      lines.push('');
+      lines.push('Resumo:');
+      lines.push(`• Total de itens verificados: ${totalItems}`);
+      lines.push(`• Itens conformes: ${conformeItems}`);
+      lines.push(`• Itens não conformes: ${naoConformeItems}`);
+      lines.push(`• Percentual de conformidade: ${compliancePercent}%`);
+
+      return lines.join('\n');
+    })
+    .join('\n\n');
+};
+
 export const generateChecklistPDF = (checklists: ChecklistRecord[], nonConformities: NonConformity[]) => {
+  const details = buildChecklistDetails(checklists, nonConformities);
+
+  if (details.length === 0) {
+    window.alert('Não existem dados para exportação.');
+    return;
+  }
+
   const content = `
     <!DOCTYPE html>
     <html lang="pt-BR">
@@ -10,112 +107,18 @@ export const generateChecklistPDF = (checklists: ChecklistRecord[], nonConformit
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <title>Relatório de Checklists</title>
       <style>
-        * {
-          margin: 0;
-          padding: 0;
-          box-sizing: border-box;
-        }
-        
-        body {
-          font-family: Arial, sans-serif;
-          color: #333;
-          background: white;
-          padding: 40px;
-        }
-        
-        h1 {
-          text-align: center;
-          color: #1976d2;
-          margin-bottom: 10px;
-          font-size: 24px;
-        }
-        
-        .header {
-          text-align: center;
-          margin-bottom: 30px;
-          border-bottom: 2px solid #1976d2;
-          padding-bottom: 15px;
-        }
-        
-        .date {
-          color: #666;
-          font-size: 12px;
-        }
-        
-        .summary {
-          background: #f5f5f5;
-          padding: 15px;
-          border-radius: 5px;
-          margin-bottom: 20px;
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-          gap: 10px;
-        }
-        
-        .summary-item {
-          background: white;
-          padding: 10px;
-          border-left: 4px solid #1976d2;
-        }
-        
-        .summary-label {
-          font-size: 12px;
-          color: #666;
-          text-transform: uppercase;
-        }
-        
-        .summary-value {
-          font-size: 18px;
-          font-weight: bold;
-          color: #1976d2;
-        }
-        
-        table {
-          width: 100%;
-          border-collapse: collapse;
-          margin-bottom: 30px;
-        }
-        
-        th {
-          background: #1976d2;
-          color: white;
-          padding: 12px;
-          text-align: left;
-          font-weight: bold;
-        }
-        
-        td {
-          padding: 12px;
-          border-bottom: 1px solid #ddd;
-        }
-        
-        tr:nth-child(even) {
-          background: #f9f9f9;
-        }
-        
-        .status-conforme {
-          color: green;
-          font-weight: bold;
-        }
-        
-        .status-nao-conforme {
-          color: red;
-          font-weight: bold;
-        }
-        
-        .page-break {
-          page-break-after: always;
-        }
-        
-        @media print {
-          body {
-            padding: 20px;
-          }
-          
-          h1 {
-            font-size: 20px;
-          }
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; color: #333; background: white; padding: 32px; line-height: 1.4; }
+        h1 { text-align: center; color: #1976d2; margin-bottom: 8px; font-size: 24px; }
+        .header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #1976d2; padding-bottom: 12px; }
+        .date { color: #666; font-size: 12px; }
+        .card { border: 1px solid #d8dce6; border-radius: 8px; padding: 14px; margin-bottom: 18px; background: #fafafa; }
+        .label { font-size: 12px; color: #666; text-transform: uppercase; }
+        .value { font-size: 15px; font-weight: bold; color: #1976d2; }
+        .section-title { color: #1976d2; margin: 18px 0 10px; font-size: 18px; }
+        .item { margin-bottom: 12px; padding: 10px 12px; border-left: 3px solid #1976d2; background: white; }
+        .muted { color: #666; font-size: 12px; }
+        .page-break { page-break-after: always; }
       </style>
     </head>
     <body>
@@ -123,107 +126,44 @@ export const generateChecklistPDF = (checklists: ChecklistRecord[], nonConformit
         <h1>📋 RELATÓRIO DE CHECKLISTS</h1>
         <p class="date">Gerado em ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}</p>
       </div>
-      
-      <div class="summary">
-        <div class="summary-item">
-          <div class="summary-label">Total de Checklists</div>
-          <div class="summary-value">${checklists.length}</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-label">Equipamentos Inspecionados</div>
-          <div class="summary-value">${new Set(checklists.map((c) => c.fleetNumber)).size}</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-label">Itens Conforme</div>
-          <div class="summary-value">${checklists.reduce((sum, c) => sum + c.items.filter((i) => i.status === 'CONFORME').length, 0)}</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-label">Itens Não Conforme</div>
-          <div class="summary-value">${checklists.reduce((sum, c) => sum + c.items.filter((i) => i.status === 'NÃO CONFORME').length, 0)}</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-label">Não Conformidades Registradas</div>
-          <div class="summary-value">${nonConformities.length}</div>
-        </div>
-      </div>
-      
-      <h2 style="color: #1976d2; margin-top: 30px; margin-bottom: 15px;">📊 Detalhamento de Checklists</h2>
-      
-      <table>
-        <thead>
-          <tr>
-            <th>Data</th>
-            <th>Hora</th>
-            <th>Frota</th>
-            <th>Turno</th>
-            <th>Frente</th>
-            <th>Itens Conforme</th>
-            <th>Itens Não Conforme</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${checklists
-            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-            .map(
-              (checklist) => `
-            <tr>
-              <td>${formatDate(checklist.date)}</td>
-              <td>${checklist.time}</td>
-              <td>${checklist.fleetNumber}</td>
-              <td>${checklist.shift}</td>
-              <td>${checklist.serviceFront}</td>
-              <td><span class="status-conforme">${checklist.items.filter((i) => i.status === 'CONFORME').length}</span></td>
-              <td><span class="status-nao-conforme">${checklist.items.filter((i) => i.status === 'NÃO CONFORME').length}</span></td>
-            </tr>
-          `
-            )
-            .join('')}
-        </tbody>
-      </table>
-      
-      ${
-        nonConformities.length > 0
-          ? `
-        <div class="page-break"></div>
-        <h2 style="color: #1976d2; margin-bottom: 15px;">❌ Não Conformidades Registradas</h2>
-        
-        <table>
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Frota</th>
-              <th>Categoria</th>
-              <th>Defeito</th>
-              <th>Prioridade</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${nonConformities
-              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-              .map(
-                (nc) => `
-              <tr>
-                <td>${formatDate(nc.date)}</td>
-                <td>${nc.fleetNumber}</td>
-                <td>${nc.category}</td>
-                <td>${nc.defect}</td>
-                <td>${nc.priority}</td>
-                <td>${nc.status}</td>
-              </tr>
-            `
-              )
-              .join('')}
-          </tbody>
-        </table>
-      `
-          : ''
-      }
+      ${details
+        .map(({ checklist, checklistNonConformities, totalItems, conformeItems, naoConformeItems, compliancePercent }) => `
+          <div class="card">
+            <div class="section-title">Checklist ${escapeHtml(checklist.fleetNumber)}</div>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px;">
+              <div><div class="label">Data</div><div class="value">${escapeHtml(formatDate(checklist.date))}</div></div>
+              <div><div class="label">Hora</div><div class="value">${escapeHtml(checklist.time)}</div></div>
+              <div><div class="label">Turno</div><div class="value">${escapeHtml(checklist.shift)}</div></div>
+              <div><div class="label">Frente</div><div class="value">${escapeHtml(checklist.serviceFront)}</div></div>
+              <div><div class="label">Frota</div><div class="value">${escapeHtml(checklist.fleetNumber)}</div></div>
+              <div><div class="label">Tipo</div><div class="value">${escapeHtml(checklist.fleetType)}</div></div>
+            </div>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px;">
+              <div><div class="label">Total de itens</div><div class="value">${totalItems}</div></div>
+              <div><div class="label">Conforme</div><div class="value">${conformeItems}</div></div>
+              <div><div class="label">Não Conforme</div><div class="value">${naoConformeItems}</div></div>
+              <div><div class="label">Percentual</div><div class="value">${compliancePercent}%</div></div>
+            </div>
+            <div class="section-title">Itens Não Conforme</div>
+            ${checklistNonConformities.length === 0 ? '<div class="item">Nenhuma não conformidade registrada.</div>' : checklistNonConformities.map((entry) => `
+              <div class="item">
+                <div><strong>Categoria</strong><div>${escapeHtml(entry.category)}</div></div>
+                <div><strong>Item</strong><div>${escapeHtml(entry.item || '-')}</div></div>
+                <div><strong>Descrição do defeito</strong><div>${escapeHtml(entry.defect)}</div></div>
+                ${entry.observation ? `<div><strong>Observação</strong><div>${escapeHtml(entry.observation)}</div></div>` : ''}
+                <div><strong>Prioridade</strong><div>${escapeHtml(entry.priority)}</div></div>
+                ${entry.gatecOs ? `<div><strong>Número da O.S. GATEC</strong><div>${escapeHtml(entry.gatecOs)}</div></div>` : ''}
+                <div><strong>Status</strong><div>${escapeHtml(entry.status)}</div></div>
+              </div>
+            `).join('')}
+            <div class="muted">Demais itens conforme.</div>
+          </div>
+        `).join('')}
     </body>
     </html>
   `;
 
-  const printWindow = window.open('', '', 'width=800,height=600');
+  const printWindow = window.open('', '', 'width=900,height=700');
   if (printWindow) {
     printWindow.document.write(content);
     printWindow.document.close();
@@ -232,8 +172,14 @@ export const generateChecklistPDF = (checklists: ChecklistRecord[], nonConformit
 };
 
 export const generateNonConformityPDF = (nonConformities: NonConformity[]) => {
+  const sorted = sortChronologically(nonConformities);
+  if (sorted.length === 0) {
+    window.alert('Não existem dados para exportação.');
+    return;
+  }
+
   const categoryCounts = Object.entries(
-    nonConformities.reduce<Record<string, number>>((acc, entry) => {
+    sorted.reduce<Record<string, number>>((acc, entry) => {
       acc[entry.category] = (acc[entry.category] || 0) + 1;
       return acc;
     }, {})
@@ -247,128 +193,15 @@ export const generateNonConformityPDF = (nonConformities: NonConformity[]) => {
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <title>Relatório de Não Conformidades</title>
       <style>
-        * {
-          margin: 0;
-          padding: 0;
-          box-sizing: border-box;
-        }
-        
-        body {
-          font-family: Arial, sans-serif;
-          color: #333;
-          background: white;
-          padding: 40px;
-        }
-        
-        h1 {
-          text-align: center;
-          color: #d32f2f;
-          margin-bottom: 10px;
-          font-size: 24px;
-        }
-        
-        .header {
-          text-align: center;
-          margin-bottom: 30px;
-          border-bottom: 2px solid #d32f2f;
-          padding-bottom: 15px;
-        }
-        
-        .date {
-          color: #666;
-          font-size: 12px;
-        }
-        
-        .summary {
-          background: #fff3e0;
-          padding: 15px;
-          border-radius: 5px;
-          margin-bottom: 20px;
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-          gap: 10px;
-        }
-        
-        .summary-item {
-          background: white;
-          padding: 10px;
-          border-left: 4px solid #d32f2f;
-        }
-        
-        .summary-label {
-          font-size: 12px;
-          color: #666;
-          text-transform: uppercase;
-        }
-        
-        .summary-value {
-          font-size: 18px;
-          font-weight: bold;
-          color: #d32f2f;
-        }
-        
-        h2 {
-          color: #d32f2f;
-          margin-top: 30px;
-          margin-bottom: 15px;
-        }
-        
-        table {
-          width: 100%;
-          border-collapse: collapse;
-          margin-bottom: 30px;
-        }
-        
-        th {
-          background: #d32f2f;
-          color: white;
-          padding: 12px;
-          text-align: left;
-          font-weight: bold;
-        }
-        
-        td {
-          padding: 12px;
-          border-bottom: 1px solid #ddd;
-        }
-        
-        tr:nth-child(even) {
-          background: #f9f9f9;
-        }
-        
-        .priority-alta {
-          color: red;
-          font-weight: bold;
-        }
-        
-        .priority-media {
-          color: orange;
-          font-weight: bold;
-        }
-        
-        .priority-baixa {
-          color: green;
-          font-weight: bold;
-        }
-        
-        .bar {
-          background: linear-gradient(to right, #d32f2f 0%, #ff6f00);
-          height: 20px;
-          border-radius: 3px;
-          margin-top: 5px;
-          display: inline-block;
-          width: 100%;
-        }
-        
-        @media print {
-          body {
-            padding: 20px;
-          }
-          
-          h1 {
-            font-size: 20px;
-          }
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; color: #333; background: white; padding: 32px; line-height: 1.4; }
+        h1 { text-align: center; color: #d32f2f; margin-bottom: 8px; font-size: 24px; }
+        .header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #d32f2f; padding-bottom: 12px; }
+        .date { color: #666; font-size: 12px; }
+        .card { border: 1px solid #f3c5c5; border-radius: 8px; padding: 14px; margin-bottom: 16px; background: #fffafa; }
+        .label { font-size: 12px; color: #666; text-transform: uppercase; }
+        .value { font-size: 14px; font-weight: bold; color: #d32f2f; }
+        .item { margin-bottom: 10px; }
       </style>
     </head>
     <body>
@@ -376,86 +209,37 @@ export const generateNonConformityPDF = (nonConformities: NonConformity[]) => {
         <h1>❌ RELATÓRIO DE NÃO CONFORMIDADES</h1>
         <p class="date">Gerado em ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}</p>
       </div>
-      
-      <div class="summary">
-        <div class="summary-item">
-          <div class="summary-label">Total de Registros</div>
-          <div class="summary-value">${nonConformities.length}</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-label">Equipamentos Afetados</div>
-          <div class="summary-value">${new Set(nonConformities.map((nc) => nc.fleetNumber)).size}</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-label">Categorias</div>
-          <div class="summary-value">${categoryCounts.length}</div>
+      <div class="card">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px;">
+          <div><div class="label">Total de registros</div><div class="value">${sorted.length}</div></div>
+          <div><div class="label">Equipamentos afetados</div><div class="value">${new Set(sorted.map((nc) => nc.fleetNumber)).size}</div></div>
+          <div><div class="label">Categorias</div><div class="value">${categoryCounts.length}</div></div>
         </div>
       </div>
-      
-      <h2>📊 Não Conformidades por Categoria</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Categoria</th>
-            <th>Quantidade</th>
-            <th>Percentual</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${categoryCounts
-            .map(
-              ([category, count]) => `
-            <tr>
-              <td>${category}</td>
-              <td>${count}</td>
-              <td>${((count / nonConformities.length) * 100).toFixed(1)}%</td>
-            </tr>
-          `
-            )
-            .join('')}
-        </tbody>
-      </table>
-      
-      <h2>📋 Detalhamento de Não Conformidades</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Data</th>
-            <th>Frota</th>
-            <th>Categoria</th>
-            <th>Defeito</th>
-            <th>Prioridade</th>
-            <th>Status</th>
-            <th>O.S. GATEC</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${nonConformities
-            .sort((a, b) => {
-              const priorityOrder = { Alta: 0, Média: 1, Baixa: 2 };
-              return priorityOrder[a.priority] - priorityOrder[b.priority];
-            })
-            .map(
-              (nc) => `
-            <tr>
-              <td>${formatDate(nc.date)}</td>
-              <td>${nc.fleetNumber}</td>
-              <td>${nc.category}</td>
-              <td>${nc.defect}</td>
-              <td><span class="priority-${nc.priority.toLowerCase()}">${nc.priority}</span></td>
-              <td>${nc.status}</td>
-              <td>${nc.gatecOs || '-'}</td>
-            </tr>
-          `
-            )
-            .join('')}
-        </tbody>
-      </table>
+      ${sorted.map((nc) => `
+        <div class="card">
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 8px;">
+            <div><div class="label">Data</div><div class="value">${escapeHtml(formatDate(nc.date))}</div></div>
+            <div><div class="label">Hora</div><div class="value">${escapeHtml(nc.time)}</div></div>
+            <div><div class="label">Turno</div><div class="value">${escapeHtml(nc.shift)}</div></div>
+            <div><div class="label">Frente</div><div class="value">${escapeHtml(nc.serviceFront)}</div></div>
+            <div><div class="label">Frota</div><div class="value">${escapeHtml(nc.fleetNumber)}</div></div>
+            <div><div class="label">Tipo</div><div class="value">${escapeHtml(nc.fleetType)}</div></div>
+          </div>
+          <div class="item"><strong>Categoria:</strong> ${escapeHtml(nc.category)}</div>
+          <div class="item"><strong>Item:</strong> ${escapeHtml(nc.item || '-')}</div>
+          <div class="item"><strong>Descrição do defeito:</strong> ${escapeHtml(nc.defect)}</div>
+          ${nc.observation ? `<div class="item"><strong>Observação:</strong> ${escapeHtml(nc.observation)}</div>` : ''}
+          <div class="item"><strong>Prioridade:</strong> ${escapeHtml(nc.priority)}</div>
+          ${nc.gatecOs ? `<div class="item"><strong>Número da O.S. GATEC:</strong> ${escapeHtml(nc.gatecOs)}</div>` : ''}
+          <div class="item"><strong>Status:</strong> ${escapeHtml(nc.status)}</div>
+        </div>
+      `).join('')}
     </body>
     </html>
   `;
 
-  const printWindow = window.open('', '', 'width=800,height=600');
+  const printWindow = window.open('', '', 'width=900,height=700');
   if (printWindow) {
     printWindow.document.write(content);
     printWindow.document.close();
